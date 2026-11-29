@@ -423,10 +423,11 @@
         ]
       }];
 
-      const generationConfig = {
-        temperature: 0.2,
-        responseMimeType: "application/json"
-      };
+     const generationConfig = {
+  temperature: 0.2,
+  responseMimeType: "application/json",
+  thinkingConfig: { thinkingBudget: 0 }
+};
 
       const MODELS_TO_TRY = [GEMINI_MODEL, 'gemini-2.0-flash'];
       let response = null;
