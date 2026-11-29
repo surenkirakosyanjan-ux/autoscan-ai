@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://surenkirakosyanjan-ux.github.io/autoscan-ai/sitemap.xml
