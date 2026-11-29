@@ -438,18 +438,12 @@ if (!useProxy && !customApiKey) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody)
-    });
-              temperature: 0.2,
-              responseMimeType: "application/json"
-            }
-          })
-        });
+ });
 
         const data = await response.json();
         if (!response.ok) {
-          throw new Error(data.error?.message || 'API հարցման սխալ։ Ստուգեք API բանալին։');
+         
         }
-
         const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const cleanJson = rawText.replace(/```json|```/g, '').trim();
         const parsed = JSON.parse(cleanJson);
