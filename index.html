@@ -412,7 +412,7 @@
   "summary": "Մանրամասն տեխնիկական նկարագրություն, ուժեղ և թույլ կողմեր հայերենով (3-4 նախադասություն)"
 }`;
 
-    try {
+   try {
       const PROXY_URL = 'https://kirakosyan-autoscan-proxy.surenkirakosyanjan.workers.dev';
       const useProxy = Boolean(PROXY_URL && !PROXY_URL.includes('YOUR-SUBDOMAIN'));
 
@@ -423,43 +423,56 @@
         ]
       }];
 
-     const generationConfig = {
-  temperature: 0.2,
-  responseMimeType: "application/json",
-  thinkingConfig: { thinkingBudget: 0 }
-};
+      const generationConfig = {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingBudget: 0 }
+      };
 
-     const MODELS_TO_TRY = "gemini-2.0-flash-lite";
+      const MODELS_TO_TRY = [GEMINI_MODEL];
       let response = null;
       let data = null;
 
       for (const modelName of MODELS_TO_TRY) {
         for (let attempt = 0; attempt < 2; attempt++) {
-          const currentTargetUrl = useProxy
-            ? PROXY_URL
-            : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 25000);
 
-          const currentRequestBody = useProxy
-            ? { model: modelName, contents, generationConfig }
-            : { contents, generationConfig };
+          try {
+            const currentTargetUrl = useProxy
+              ? PROXY_URL
+              : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-          response = await fetch(currentTargetUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(currentRequestBody)
-          });
+            const currentRequestBody = useProxy
+              ? { model: modelName, contents, generationConfig }
+              : { contents, generationConfig };
 
-          data = await response.json();
+            response = await fetch(currentTargetUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(currentRequestBody),
+              signal: controller.signal
+            });
 
-          if (response.ok) {
-            break;
+            clearTimeout(timeoutId);
+            data = await response.json();
+
+            if (response.ok) {
+              break;
+            }
+
+            if (response.status !== 503) {
+              throw new Error(data.error?.message || `API հարցման սխալ (${response.status})`);
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 1200));
+          } catch (fetchErr) {
+            clearTimeout(timeoutId);
+            if (fetchErr.name === 'AbortError') {
+              throw new Error('Սպասման ժամանակը սպառվեց (25 վրկ)։ Սերվերը չպատասխանեց։');
+            }
+            throw fetchErr;
           }
-
-          if (response.status !== 503) {
-            throw new Error(data.error?.message || 'API հարցման սխալ։ Ստուգեք API բանալին։');
-          }
-
-          await new Promise(resolve => setTimeout(resolve, 1200));
         }
 
         if (response && response.ok) {
@@ -470,28 +483,24 @@
       if (!response || !response.ok) {
         throw new Error(data?.error?.message || 'Սերվերը ժամանակավորապես ծանրաբեռնված է (503)։ Կրկին փորձեք մի փոքր ուշ։');
       }
-        if (!response.ok) {
-          throw new Error(data.error?.message || 'API հարցման սխալ։ Ստուգեք API բանալին։');
-        }
 
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const cleanJson = rawText.replace(/```json|```/g, '').trim();
-        const parsed = JSON.parse(cleanJson);
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleanJson = rawText.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleanJson);
 
-        renderScanResult(parsed);
-        saveToHistory({
-          type: 'AI Սկաներ',
-          title: parsed.brand_model || 'Անհայտ տեխնիկա',
-          subtitle: `${parsed.category || ''} • ${parsed.years || ''}`,
-          date: new Date().toLocaleString('hy-AM')
-        });
+      renderScanResult(parsed);
+      saveToHistory({
+        type: 'AI Սկաներ',
+        title: parsed.brand_model || 'Անհայտ տեխնիկա',
+        subtitle: `${parsed.category || ''} • ${parsed.years || ''}`,
+        date: new Date().toLocaleString('hy-AM')
+      });
 
-      } catch (err) {
-        showError('Սկանավորման սխալ. ' + err.message);
-      } finally {
-        document.getElementById('scan-overlay').classList.add('hidden');
-        document.getElementById('btn-scan').disabled = false;
-      }
+    } catch (err) {
+      showError('Սկանավորման սխալ. ' + err.message);
+    } finally {
+      document.getElementById('scan-overlay').classList.add('hidden');
+      document.getElementById('btn-scan').disabled = false;
     }
 
     function renderScanResult(item) {
