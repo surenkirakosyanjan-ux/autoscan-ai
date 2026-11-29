@@ -241,7 +241,7 @@
   </footer>
 
   <script>
-   const GEMINI_MODEL = 'gemini-3.8-flash';
+   const GEMINI_MODEL = 'gemini-2.5-flash';
     let currentImageBase64 = null;
     let currentMimeType = 'image/jpeg';
     let videoStream = null;
@@ -412,7 +412,10 @@
   "summary": "Մանրամասն տեխնիկական նկարագրություն, ուժեղ և թույլ կողմեր հայերենով (3-4 նախադասություն)"
 }`;
 
-try {
+    try {
+      const PROXY_URL = 'https://kirakosyan-autoscan-proxy.surenkirakosyanjan.workers.dev';
+      const useProxy = Boolean(PROXY_URL && !PROXY_URL.includes('YOUR-SUBDOMAIN'));
+
       const contents = [{
         parts: [
           { text: prompt },
@@ -433,7 +436,7 @@ try {
         for (let attempt = 0; attempt < 2; attempt++) {
           const currentTargetUrl = useProxy
             ? PROXY_URL
-            : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(customApiKey)}`;
+            : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
           const currentRequestBody = useProxy
             ? { model: modelName, contents, generationConfig }
@@ -466,6 +469,9 @@ try {
       if (!response || !response.ok) {
         throw new Error(data?.error?.message || 'Սերվերը ժամանակավորապես ծանրաբեռնված է (503)։ Կրկին փորձեք մի փոքր ուշ։');
       }
+        if (!response.ok) {
+          throw new Error(data.error?.message || 'API հարցման սխալ։ Ստուգեք API բանալին։');
+        }
 
         const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const cleanJson = rawText.replace(/```json|```/g, '').trim();
